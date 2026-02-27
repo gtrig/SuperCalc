@@ -33,7 +33,6 @@ class CalculationService
     /**
      * Divide two numbers.
      *
-     *
      * @throws \InvalidArgumentException
      */
     public function divide(float $dividend, float $divisor): float
@@ -43,6 +42,28 @@ class CalculationService
         }
 
         return $dividend / $divisor;
+    }
+
+    /**
+     * Raise a base to a given exponent.
+     */
+    public function power(float $base, float $exponent): float
+    {
+        return $base ** $exponent;
+    }
+
+    /**
+     * Calculate the square root of a non-negative number.
+     *
+     * @throws \InvalidArgumentException
+     */
+    public function squareRoot(float $value): float
+    {
+        if ($value < 0) {
+            throw new InvalidArgumentException('Cannot take square root of a negative number');
+        }
+
+        return sqrt($value);
     }
 
     /**
@@ -61,6 +82,11 @@ class CalculationService
 
         if (is_numeric($expression)) {
             return (float) $expression;
+        }
+
+        $functionResult = $this->evaluateFunction($expression);
+        if ($functionResult !== null) {
+            return $functionResult;
         }
 
         if ($this->isSimple($expression)) {
@@ -118,6 +144,32 @@ class CalculationService
     }
 
     /**
+     * Try to evaluate the expression as a function call like sqrt(...).
+     *
+     * Returns null if the expression is not a recognized function.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private function evaluateFunction(string $expression): ?float
+    {
+        $supportedFunctions = ['sqrt'];
+
+        foreach ($supportedFunctions as $func) {
+            $prefix = $func.'(';
+
+            if (str_starts_with($expression, $prefix) && str_ends_with($expression, ')')) {
+                $inner = substr($expression, strlen($prefix), -1);
+
+                return match ($func) {
+                    'sqrt' => $this->squareRoot($this->calculate($inner)),
+                };
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Apply the given operator to two numeric values.
      */
     private function applyOperator(string $operator, float $left, float $right): float
@@ -127,6 +179,7 @@ class CalculationService
             '-' => $this->subtract($left, $right),
             '*' => $this->multiply($left, $right),
             '/' => $this->divide($left, $right),
+            '^' => $this->power($left, $right),
             default => throw new InvalidArgumentException("Unsupported operator: {$operator}"),
         };
     }
@@ -136,6 +189,8 @@ class CalculationService
      *
      * Scans right-to-left, respecting parentheses depth and operator precedence.
      * Lower precedence operators (+, -) are preferred over higher ones (*, /).
+     * The ^ operator is right-associative, so its first occurrence is found
+     * via a separate left-to-right scan.
      *
      * @return array{left: string, operator: string, right: string}|null
      */
@@ -195,6 +250,51 @@ class CalculationService
                 'operator' => $highPrecedenceOp,
                 'right' => trim(substr($expression, $highPrecedencePos + 1)),
             ];
+        }
+
+        $powerPos = $this->findPowerOperator($expression);
+        if ($powerPos !== null) {
+            return [
+                'left' => trim(substr($expression, 0, $powerPos)),
+                'operator' => '^',
+                'right' => trim(substr($expression, $powerPos + 1)),
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the position of the ^ operator for right-associative splitting.
+     *
+     * Scans left-to-right so that "2^3^2" splits as "2" ^ "3^2".
+     */
+    private function findPowerOperator(string $expression): ?int
+    {
+        $depth = 0;
+
+        for ($i = 0; $i < strlen($expression); $i++) {
+            $char = $expression[$i];
+
+            if ($char === '(') {
+                $depth++;
+
+                continue;
+            }
+
+            if ($char === ')') {
+                $depth--;
+
+                continue;
+            }
+
+            if ($depth > 0) {
+                continue;
+            }
+
+            if ($char === '^' && $i > 0) {
+                return $i;
+            }
         }
 
         return null;

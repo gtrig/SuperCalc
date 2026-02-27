@@ -141,6 +141,84 @@ class CalculationServiceTest extends TestCase
 
     /*
     |--------------------------------------------------------------------------
+    | Exponentiation
+    |--------------------------------------------------------------------------
+    |
+    | Tests for the power method and ^ operator in expressions.
+    |
+    */
+
+    public function test_power(): void
+    {
+        $this->assertEquals(8, $this->service->power(2, 3));
+    }
+
+    public function test_calculate_simple_power(): void
+    {
+        $this->assertEquals(8, $this->service->calculate('2^3'));
+    }
+
+    public function test_calculate_power_precedence(): void
+    {
+        $this->assertEquals(11, $this->service->calculate('2+3^2'));
+    }
+
+    public function test_calculate_power_right_associative(): void
+    {
+        $this->assertEquals(512, $this->service->calculate('2^3^2'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Square Root
+    |--------------------------------------------------------------------------
+    |
+    | Tests for the squareRoot method and sqrt() function in expressions.
+    |
+    */
+
+    public function test_square_root(): void
+    {
+        $this->assertEquals(3, $this->service->squareRoot(9));
+    }
+
+    public function test_square_root_of_zero(): void
+    {
+        $this->assertEquals(0, $this->service->squareRoot(0));
+    }
+
+    public function test_square_root_negative_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->squareRoot(-4);
+    }
+
+    public function test_calculate_sqrt_expression(): void
+    {
+        $this->assertEquals(3, $this->service->calculate('sqrt(9)'));
+    }
+
+    public function test_calculate_sqrt_nested(): void
+    {
+        $this->assertEquals(5, $this->service->calculate('sqrt(16+9)'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Stretch Goal Expression
+    |--------------------------------------------------------------------------
+    |
+    | The full CalcTek example combining sqrt, ^, and arithmetic.
+    |
+    */
+
+    public function test_calculate_stretch_goal_expression(): void
+    {
+        $this->assertEqualsWithDelta(31.5, $this->service->calculate('sqrt(((9*9)/12+(13-4))*2)^2'), 0.0001);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Invalid Expressions
     |--------------------------------------------------------------------------
     |
@@ -200,5 +278,17 @@ class CalculationServiceTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->service->calculate('10/0');
+    }
+
+    public function test_calculate_sqrt_no_parens_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->calculate('sqrt9');
+    }
+
+    public function test_calculate_unknown_function_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->service->calculate('foo(9)');
     }
 }
