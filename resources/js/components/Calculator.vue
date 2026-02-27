@@ -32,20 +32,24 @@
         </div>
 
         <!-- Button grid -->
-        <div class="p-4 grid grid-cols-4 gap-2">
+        <div class="p-4 grid grid-cols-5 gap-2">
             <button
                 v-for="btn in buttons"
                 :key="btn.label"
                 @click="handleButton(btn)"
                 :class="[
-                    'h-14 rounded-xl font-semibold text-lg transition-all active:scale-95',
+                    'h-14 rounded-xl font-semibold transition-all active:scale-95',
+                    btn.span === 2 ? 'col-span-2' : '',
+                    btn.size === 'sm' ? 'text-sm' : 'text-lg',
                     btn.type === 'equals'
-                        ? 'bg-brand-500 hover:bg-brand-600 text-white col-span-2 shadow-lg shadow-brand-500/20'
+                        ? 'bg-brand-500 hover:bg-brand-600 text-white shadow-lg shadow-brand-500/20'
                         : btn.type === 'operator'
                             ? 'bg-brand-500/15 hover:bg-brand-500/25 text-brand-400'
-                            : btn.type === 'action'
-                                ? 'bg-white/5 hover:bg-white/10 text-gray-400'
-                                : 'bg-surface-overlay hover:bg-white/10 text-gray-200',
+                            : btn.type === 'function'
+                                ? 'bg-brand-500/10 hover:bg-brand-500/20 text-brand-400'
+                                : btn.type === 'action'
+                                    ? 'bg-white/5 hover:bg-white/10 text-gray-400'
+                                    : 'bg-surface-overlay hover:bg-white/10 text-gray-200',
                 ]"
             >
                 {{ btn.label }}
@@ -70,22 +74,24 @@ const buttons = [
     { label: 'C', type: 'action', action: 'clear' },
     { label: '(', type: 'action', action: 'append', value: '(' },
     { label: ')', type: 'action', action: 'append', value: ')' },
-    { label: '/', type: 'operator', action: 'append', value: '/' },
+    { label: 'sqrt', type: 'function', action: 'append', value: 'sqrt(', size: 'sm' },
+    { label: '^', type: 'operator', action: 'append', value: '^' },
     { label: '7', type: 'number', action: 'append', value: '7' },
     { label: '8', type: 'number', action: 'append', value: '8' },
     { label: '9', type: 'number', action: 'append', value: '9' },
+    { label: '/', type: 'operator', action: 'append', value: '/' },
     { label: '*', type: 'operator', action: 'append', value: '*' },
     { label: '4', type: 'number', action: 'append', value: '4' },
     { label: '5', type: 'number', action: 'append', value: '5' },
     { label: '6', type: 'number', action: 'append', value: '6' },
     { label: '-', type: 'operator', action: 'append', value: '-' },
+    { label: '+', type: 'operator', action: 'append', value: '+' },
     { label: '1', type: 'number', action: 'append', value: '1' },
     { label: '2', type: 'number', action: 'append', value: '2' },
     { label: '3', type: 'number', action: 'append', value: '3' },
-    { label: '+', type: 'operator', action: 'append', value: '+' },
-    { label: '0', type: 'number', action: 'append', value: '0' },
+    { label: '=', type: 'equals', action: 'calculate', span: 2 },
+    { label: '0', type: 'number', action: 'append', value: '0', span: 2 },
     { label: '.', type: 'number', action: 'append', value: '.' },
-    { label: '=', type: 'equals', action: 'calculate' },
 ];
 
 function handleButton(btn) {
