@@ -203,6 +203,16 @@ class CalculationServiceTest extends TestCase
         $this->assertEquals(5, $this->service->calculate('sqrt(16+9)'));
     }
 
+    public function test_calculate_sqrt_multiplied_by_sqrt(): void
+    {
+        $this->assertEquals(6, $this->service->calculate('sqrt(4)*sqrt(9)'));
+    }
+
+    public function test_calculate_sqrt_plus_number(): void
+    {
+        $this->assertEquals(7, $this->service->calculate('sqrt(4)+5'));
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Stretch Goal Expression
@@ -250,10 +260,9 @@ class CalculationServiceTest extends TestCase
         $this->service->calculate('5+');
     }
 
-    public function test_calculate_double_operator_throws_exception(): void
+    public function test_calculate_double_plus_treated_as_unary(): void
     {
-        $this->expectException(InvalidArgumentException::class);
-        $this->service->calculate('5++3');
+        $this->assertEquals(8, $this->service->calculate('5++3'));
     }
 
     public function test_calculate_unmatched_opening_paren_throws_exception(): void
@@ -290,5 +299,127 @@ class CalculationServiceTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         $this->service->calculate('foo(9)');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Unary Minus
+    |--------------------------------------------------------------------------
+    |
+    | Expressions that start with a negative sign or use negation with parens.
+    |
+    */
+
+    public function test_calculate_negative_number(): void
+    {
+        $this->assertEquals(-5, $this->service->calculate('-5'));
+    }
+
+    public function test_calculate_unary_minus_before_parens(): void
+    {
+        $this->assertEquals(-8, $this->service->calculate('-(5+3)'));
+    }
+
+    public function test_calculate_unary_minus_in_subexpression(): void
+    {
+        $this->assertEquals(2, $this->service->calculate('10+-(5+3)'));
+    }
+
+    public function test_calculate_unary_minus_before_nested_parens(): void
+    {
+        $this->assertEquals(-20, $this->service->calculate('-(2+3)*4'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Implicit Multiplication
+    |--------------------------------------------------------------------------
+    |
+    | Expressions where * is implied by mathematical convention.
+    |
+    */
+
+    public function test_calculate_implicit_multiplication_number_paren(): void
+    {
+        $this->assertEquals(14, $this->service->calculate('2(3+4)'));
+    }
+
+    public function test_calculate_implicit_multiplication_paren_number(): void
+    {
+        $this->assertEquals(15, $this->service->calculate('(3+2)3'));
+    }
+
+    public function test_calculate_implicit_multiplication_paren_paren(): void
+    {
+        $this->assertEquals(21, $this->service->calculate('(3)(7)'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Floating-point Precision
+    |--------------------------------------------------------------------------
+    |
+    | Ensure results are rounded to avoid IEEE 754 artifacts.
+    |
+    */
+
+    public function test_calculate_floating_point_precision(): void
+    {
+        $this->assertEquals(0.3, $this->service->calculate('0.1+0.2'));
+    }
+
+    public function test_calculate_floating_point_subtraction_precision(): void
+    {
+        $this->assertEquals(0.0, $this->service->calculate('0.3-0.1-0.2'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Result Overflow
+    |--------------------------------------------------------------------------
+    |
+    | Expressions whose results exceed representable limits.
+    |
+    */
+
+    public function test_calculate_result_infinity_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('too large');
+        $this->service->calculate('2^10000');
+    }
+
+    public function test_calculate_negative_infinity_throws(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('too large');
+        $this->service->calculate('-(2^10000)');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Zero to Power of Zero
+    |--------------------------------------------------------------------------
+    */
+
+    public function test_calculate_zero_power_zero(): void
+    {
+        $this->assertEquals(1, $this->service->calculate('0^0'));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Spaces in Function Calls
+    |--------------------------------------------------------------------------
+    */
+
+    public function test_calculate_sqrt_with_space_before_paren(): void
+    {
+        $this->assertEquals(3, $this->service->calculate('sqrt (9)'));
+    }
+
+    public function test_calculate_expression_with_extra_spaces(): void
+    {
+        $this->assertEquals(14, $this->service->calculate('  2 +  3 * 4  '));
     }
 }

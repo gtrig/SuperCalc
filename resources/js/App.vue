@@ -27,10 +27,10 @@
         <main class="flex-1 py-8 px-4 sm:px-6">
             <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-6">
                 <div class="w-full lg:w-5/12">
-                    <Calculator @calculated="onCalculated" />
+                    <Calculator ref="calculator" @calculated="onCalculated" />
                 </div>
                 <div class="w-full lg:w-7/12">
-                    <TickerTape ref="tickerTape" />
+                    <TickerTape ref="tickerTape" @reuse="onReuse" />
                 </div>
             </div>
         </main>
@@ -49,9 +49,14 @@ import { ref } from 'vue';
 import Calculator from './components/Calculator.vue';
 import TickerTape from './components/TickerTape.vue';
 
+const calculator = ref(null);
 const tickerTape = ref(null);
 
 function onCalculated(calculation) {
     tickerTape.value?.prepend(calculation);
+}
+
+function onReuse(expression) {
+    calculator.value?.setExpression(expression);
 }
 </script>

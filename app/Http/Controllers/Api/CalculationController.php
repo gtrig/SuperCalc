@@ -29,7 +29,7 @@ class CalculationController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'expression' => ['required', 'string'],
+            'expression' => ['required', 'string', 'max:255'],
         ]);
 
         try {

@@ -39,14 +39,16 @@
                 <div
                     v-for="calc in calculations"
                     :key="calc.id"
-                    class="group flex items-center justify-between px-6 py-3.5 hover:bg-white/[0.03] transition-colors"
+                    class="group flex items-center justify-between px-6 py-3.5 hover:bg-white/[0.03] transition-colors cursor-pointer"
+                    @click="reuse(calc.expression)"
+                    title="Click to use this expression"
                 >
                     <div class="min-w-0 flex-1 mr-3">
-                        <p class="text-sm font-mono text-gray-500 truncate">{{ calc.expression }}</p>
-                        <p class="text-lg font-mono font-semibold text-gray-200">= {{ calc.result }}</p>
+                        <p class="text-sm font-mono text-gray-500 truncate group-hover:text-brand-400/70 transition-colors">{{ calc.expression }}</p>
+                        <p class="text-lg font-mono font-semibold text-gray-200">= {{ formatResult(calc.result) }}</p>
                     </div>
                     <button
-                        @click="remove(calc.id)"
+                        @click.stop="remove(calc.id)"
                         class="shrink-0 p-2 rounded-lg text-gray-600 hover:text-red-400 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-all"
                         title="Delete"
                     >
@@ -75,6 +77,14 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
+
+function formatResult(value) {
+    const num = parseFloat(value);
+    if (Number.isInteger(num)) return num.toString();
+    return parseFloat(num.toFixed(6)).toString();
+}
+
+const emit = defineEmits(['reuse']);
 
 const calculations = ref([]);
 const nextCursor = ref(null);
@@ -118,6 +128,10 @@ async function clearAll() {
     calculations.value = [];
     nextCursor.value = null;
     clearing.value = false;
+}
+
+function reuse(expression) {
+    emit('reuse', expression);
 }
 
 function prepend(calculation) {

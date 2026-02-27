@@ -108,4 +108,53 @@ class CalculateApiTest extends TestCase
 
         $this->assertDatabaseCount('calculations', 0);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | POST /api/calculate — Edge Cases
+    |--------------------------------------------------------------------------
+    */
+
+    public function test_calculate_overflow_returns_422(): void
+    {
+        $response = $this->postJson('/api/calculate', [
+            'expression' => '2^10000',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonStructure(['error']);
+    }
+
+    public function test_calculate_overflow_does_not_persist(): void
+    {
+        $this->postJson('/api/calculate', [
+            'expression' => '2^10000',
+        ]);
+
+        $this->assertDatabaseCount('calculations', 0);
+    }
+
+    public function test_calculate_expression_too_long_returns_422(): void
+    {
+        $response = $this->postJson('/api/calculate', [
+            'expression' => str_repeat('1+', 200).'1',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors('expression');
+    }
+
+    public function test_calculate_large_result_persists_correctly(): void
+    {
+        $response = $this->postJson('/api/calculate', [
+            'expression' => '5*3700000000000',
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'result' => 18500000000000,
+            ]);
+
+        $this->assertDatabaseCount('calculations', 1);
+    }
 }

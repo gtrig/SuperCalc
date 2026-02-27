@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('calculations', function (Blueprint $table) {
             $table->id();
             $table->string('expression');
-            $table->decimal('result', 20, 10);
+            $table->decimal('result', 30, 10);
             $table->timestamps();
         });
     }

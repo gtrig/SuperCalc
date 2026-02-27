@@ -4,8 +4,20 @@ namespace App\Services;
 
 use InvalidArgumentException;
 
+/**
+ * Evaluate mathematical expressions using a recursive descent parser.
+ *
+ * Supports basic arithmetic (+, -, *, /), exponentiation (^),
+ * square root (sqrt), parentheses, unary minus, and implicit
+ * multiplication. Results are rounded to avoid IEEE 754 artifacts.
+ */
 class CalculationService
 {
+    /**
+     * Maximum decimal places retained in the final result.
+     */
+    private const PRECISION = 10;
+
     /**
      * Add two numbers.
      */
@@ -67,33 +79,21 @@ class CalculationService
     }
 
     /**
-     * Parse and evaluate a mathematical expression.
+     * Parse and evaluate a mathematical expression string.
      *
-     * Recursively breaks down complex expressions until each part
-     * is simple enough to evaluate directly.
-     *
+     * Pipeline: normalize → recursive evaluate → guard overflow → round.
      *
      * @throws \InvalidArgumentException
      */
     public function calculate(string $expression): float
     {
-        $expression = trim($expression);
-        $expression = $this->stripOuterParentheses($expression);
+        $expression = $this->normalize($expression);
 
-        if (is_numeric($expression)) {
-            return (float) $expression;
-        }
+        $result = $this->evaluate($expression);
 
-        $functionResult = $this->evaluateFunction($expression);
-        if ($functionResult !== null) {
-            return $functionResult;
-        }
+        $this->guardOverflow($result);
 
-        if ($this->isSimple($expression)) {
-            return $this->evaluateSimple($expression);
-        }
-
-        return $this->evaluateComplex($expression);
+        return round($result, self::PRECISION);
     }
 
     /**
@@ -110,8 +110,134 @@ class CalculationService
         return is_numeric($parts['left']) && is_numeric($parts['right']);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    //  Normalization
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Prepare a raw expression for evaluation.
+     *
+     * Strips whitespace, rejects empty input, and inserts explicit
+     * multiplication operators where mathematical convention implies them.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private function normalize(string $expression): string
+    {
+        $expression = str_replace(' ', '', trim($expression));
+
+        if ($expression === '') {
+            throw new InvalidArgumentException('Invalid expression: empty');
+        }
+
+        return $this->insertImplicitMultiplication($expression);
+    }
+
+    /**
+     * Insert explicit * where multiplication is implied by convention.
+     *
+     * Covers five patterns:
+     *  - digit/dot before open paren:   2(3)  → 2*(3)
+     *  - digit/dot before function:     2sqrt → 2*sqrt
+     *  - close paren before digit/dot:  (3)2  → (3)*2
+     *  - close paren before open paren: (3)(4) → (3)*(4)
+     *  - close paren before function:   (3)sqrt → (3)*sqrt
+     */
+    private function insertImplicitMultiplication(string $expression): string
+    {
+        $result = '';
+        $len = strlen($expression);
+
+        for ($i = 0; $i < $len; $i++) {
+            $char = $expression[$i];
+            $result .= $char;
+
+            if ($i >= $len - 1) {
+                continue;
+            }
+
+            $next = $expression[$i + 1];
+            $charIsDigitOrDot = ctype_digit($char) || $char === '.';
+            $charIsCloseParen = $char === ')';
+            $nextIsOpenParen = $next === '(';
+            $nextIsDigitOrDot = ctype_digit($next) || $next === '.';
+            $nextStartsFunction = ctype_alpha($next);
+
+            if (($charIsDigitOrDot && $nextIsOpenParen)
+                || ($charIsDigitOrDot && $nextStartsFunction)
+                || ($charIsCloseParen && $nextIsDigitOrDot)
+                || ($charIsCloseParen && $nextIsOpenParen)
+                || ($charIsCloseParen && $nextStartsFunction)
+            ) {
+                $result .= '*';
+            }
+        }
+
+        return $result;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Recursive evaluation
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Recursively evaluate a normalized, whitespace-free expression.
+     *
+     * Evaluation order:
+     *  1. Strip redundant outer parentheses.
+     *  2. Return immediately if the expression is a plain number.
+     *  3. Rewrite a leading unary minus as "0-…".
+     *  4. Try to evaluate as a function call (e.g. sqrt(…)).
+     *  5. If both operands are numeric, evaluate directly (simple).
+     *  6. Otherwise split at the lowest-precedence operator and recurse.
+     *
+     * @throws \InvalidArgumentException
+     */
+    private function evaluate(string $expression): float
+    {
+        $expression = $this->stripOuterParentheses($expression);
+
+        if ($expression === '') {
+            throw new InvalidArgumentException('Invalid expression: empty');
+        }
+
+        if (is_numeric($expression)) {
+            return (float) $expression;
+        }
+
+        $expression = $this->rewriteLeadingUnaryMinus($expression);
+
+        $functionResult = $this->evaluateFunction($expression);
+        if ($functionResult !== null) {
+            return $functionResult;
+        }
+
+        if ($this->isSimple($expression)) {
+            return $this->evaluateSimple($expression);
+        }
+
+        return $this->evaluateComplex($expression);
+    }
+
+    /**
+     * Rewrite a leading unary minus as "0-…" so the binary operator parser can handle it.
+     *
+     * Plain negative numbers like "-5" are already handled by is_numeric()
+     * upstream, so this only fires for compound cases like "-(2+3)".
+     */
+    private function rewriteLeadingUnaryMinus(string $expression): string
+    {
+        if ($expression !== '' && $expression[0] === '-' && ! is_numeric($expression)) {
+            return '0'.$expression;
+        }
+
+        return $expression;
+    }
+
     /**
      * Evaluate a simple expression where both operands are numeric.
+     *
+     * @throws \InvalidArgumentException
      */
     private function evaluateSimple(string $expression): float
     {
@@ -124,8 +250,8 @@ class CalculationService
     }
 
     /**
-     * Evaluate a complex expression by recursively calculating each side.
-     *
+     * Evaluate a complex expression by splitting at the main operator
+     * and recursively evaluating each side.
      *
      * @throws \InvalidArgumentException
      */
@@ -137,16 +263,20 @@ class CalculationService
             throw new InvalidArgumentException("Invalid expression: {$expression}");
         }
 
-        $left = $this->calculate($parts['left']);
-        $right = $this->calculate($parts['right']);
+        $left = $this->evaluate($parts['left']);
+        $right = $this->evaluate($parts['right']);
 
         return $this->applyOperator($parts['operator'], $left, $right);
     }
 
     /**
-     * Try to evaluate the expression as a function call like sqrt(...).
+     * Try to evaluate the expression as a function call like sqrt(…).
      *
-     * Returns null if the expression is not a recognized function.
+     * Matches "funcName(…)" only when the opening paren right after the
+     * function name is paired with the closing paren at the very end.
+     * This prevents a false match on "sqrt(4)*sqrt(9)".
+     *
+     * Returns null if the expression is not a recognized function call.
      *
      * @throws \InvalidArgumentException
      */
@@ -157,20 +287,30 @@ class CalculationService
         foreach ($supportedFunctions as $func) {
             $prefix = $func.'(';
 
-            if (str_starts_with($expression, $prefix) && str_ends_with($expression, ')')) {
-                $inner = substr($expression, strlen($prefix), -1);
-
-                return match ($func) {
-                    'sqrt' => $this->squareRoot($this->calculate($inner)),
-                };
+            if (! str_starts_with($expression, $prefix) || ! str_ends_with($expression, ')')) {
+                continue;
             }
+
+            $argsWithParens = substr($expression, strlen($func));
+
+            if (! $this->isMatchingOuterParens($argsWithParens)) {
+                continue;
+            }
+
+            $inner = substr($argsWithParens, 1, -1);
+
+            return match ($func) {
+                'sqrt' => $this->squareRoot($this->evaluate($inner)),
+            };
         }
 
         return null;
     }
 
     /**
-     * Apply the given operator to two numeric values.
+     * Apply a binary operator to two numeric values.
+     *
+     * @throws \InvalidArgumentException
      */
     private function applyOperator(string $operator, float $left, float $right): float
     {
@@ -185,12 +325,34 @@ class CalculationService
     }
 
     /**
-     * Find the main operator and split the expression into left and right parts.
+     * Reject infinite or NaN results that cannot be stored or serialized.
      *
-     * Scans right-to-left, respecting parentheses depth and operator precedence.
-     * Lower precedence operators (+, -) are preferred over higher ones (*, /).
-     * The ^ operator is right-associative, so its first occurrence is found
-     * via a separate left-to-right scan.
+     * @throws \InvalidArgumentException
+     */
+    private function guardOverflow(float $result): void
+    {
+        if (is_infinite($result) || is_nan($result)) {
+            throw new InvalidArgumentException('Result is too large to represent');
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Operator splitting (precedence & associativity)
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * Find the main binary operator and split the expression into left/right parts.
+     *
+     * Scans right-to-left at parenthesis depth 0 so that the rightmost
+     * (= outermost in evaluation order) operator of each precedence tier
+     * is found first:
+     *
+     *  Tier 1 (lowest):  +  -   ← left-associative, scan R→L
+     *  Tier 2:           *  /   ← left-associative, scan R→L
+     *  Tier 3 (highest): ^      ← right-associative, scan L→R
+     *
+     * A "+" or "-" is only treated as binary when preceded by a digit,
+     * closing paren, or decimal dot — otherwise it is unary.
      *
      * @return array{left: string, operator: string, right: string}|null
      */
@@ -226,8 +388,13 @@ class CalculationService
             }
 
             if (($char === '+' || $char === '-') && $lowPrecedencePos === null) {
-                $lowPrecedencePos = $i;
-                $lowPrecedenceOp = $char;
+                $prev = $expression[$i - 1];
+                $isBinary = ctype_digit($prev) || $prev === ')' || $prev === '.';
+
+                if ($isBinary) {
+                    $lowPrecedencePos = $i;
+                    $lowPrecedenceOp = $char;
+                }
             }
 
             if (($char === '*' || $char === '/') && $highPrecedencePos === null) {
@@ -265,9 +432,10 @@ class CalculationService
     }
 
     /**
-     * Find the position of the ^ operator for right-associative splitting.
+     * Find the leftmost ^ operator at depth 0 for right-associative evaluation.
      *
-     * Scans left-to-right so that "2^3^2" splits as "2" ^ "3^2".
+     * Scanning left-to-right ensures "2^3^2" splits as "2" ^ "3^2"
+     * (i.e. 2^(3^2) = 512), not "(2^3)^2" = 64.
      */
     private function findPowerOperator(string $expression): ?int
     {
@@ -300,10 +468,14 @@ class CalculationService
         return null;
     }
 
+    // ──────────────────────────────────────────────────────────────
+    //  Parentheses helpers
+    // ──────────────────────────────────────────────────────────────
+
     /**
-     * Remove redundant outer parentheses from the expression.
+     * Strip redundant outer parentheses that wrap the entire expression.
      *
-     * For example, "((2+3))" becomes "2+3".
+     * Applied iteratively so "((2+3))" becomes "2+3".
      */
     private function stripOuterParentheses(string $expression): string
     {
@@ -320,10 +492,10 @@ class CalculationService
     }
 
     /**
-     * Check if the outermost parentheses in the expression are a matching pair.
+     * Determine whether the first "(" and the last ")" form a matching pair.
      *
-     * Returns false if the opening paren closes before the end,
-     * meaning the outer parens don't wrap the entire expression.
+     * Walks left-to-right tracking depth. If depth hits 0 before the final
+     * character, the opening paren closed early and does not wrap everything.
      */
     private function isMatchingOuterParens(string $expression): bool
     {
