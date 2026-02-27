@@ -16,6 +16,16 @@ class CalculationController extends Controller
     ) {}
 
     /**
+     * List all calculations, newest first.
+     */
+    public function index(): JsonResponse
+    {
+        $calculations = Calculation::latest('id')->get();
+
+        return response()->json($calculations);
+    }
+
+    /**
      * Evaluate an expression and store the calculation.
      */
     public function store(Request $request): JsonResponse
