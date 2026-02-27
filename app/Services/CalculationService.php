@@ -8,10 +8,6 @@ class CalculationService
 {
     /**
      * Add two numbers.
-     *
-     * @param  float  $a
-     * @param  float  $b
-     * @return float
      */
     public function add(float $a, float $b): float
     {
@@ -20,10 +16,6 @@ class CalculationService
 
     /**
      * Subtract two numbers.
-     *
-     * @param  float  $a
-     * @param  float  $b
-     * @return float
      */
     public function subtract(float $a, float $b): float
     {
@@ -32,10 +24,6 @@ class CalculationService
 
     /**
      * Multiply two numbers.
-     *
-     * @param  float  $a
-     * @param  float  $b
-     * @return float
      */
     public function multiply(float $a, float $b): float
     {
@@ -45,9 +33,6 @@ class CalculationService
     /**
      * Divide two numbers.
      *
-     * @param  float  $dividend
-     * @param  float  $divisor
-     * @return float
      *
      * @throws \InvalidArgumentException
      */
@@ -66,8 +51,6 @@ class CalculationService
      * Recursively breaks down complex expressions until each part
      * is simple enough to evaluate directly.
      *
-     * @param  string  $expression
-     * @return float
      *
      * @throws \InvalidArgumentException
      */
@@ -89,9 +72,6 @@ class CalculationService
 
     /**
      * Determine if the expression is a simple "number operator number" form.
-     *
-     * @param  string  $expression
-     * @return bool
      */
     public function isSimple(string $expression): bool
     {
@@ -106,9 +86,6 @@ class CalculationService
 
     /**
      * Evaluate a simple expression where both operands are numeric.
-     *
-     * @param  string  $expression
-     * @return float
      */
     private function evaluateSimple(string $expression): float
     {
@@ -123,8 +100,6 @@ class CalculationService
     /**
      * Evaluate a complex expression by recursively calculating each side.
      *
-     * @param  string  $expression
-     * @return float
      *
      * @throws \InvalidArgumentException
      */
@@ -144,11 +119,6 @@ class CalculationService
 
     /**
      * Apply the given operator to two numeric values.
-     *
-     * @param  string  $operator
-     * @param  float  $left
-     * @param  float  $right
-     * @return float
      */
     private function applyOperator(string $operator, float $left, float $right): float
     {
@@ -157,6 +127,7 @@ class CalculationService
             '-' => $this->subtract($left, $right),
             '*' => $this->multiply($left, $right),
             '/' => $this->divide($left, $right),
+            default => throw new InvalidArgumentException("Unsupported operator: {$operator}"),
         };
     }
 
@@ -166,7 +137,6 @@ class CalculationService
      * Scans right-to-left, respecting parentheses depth and operator precedence.
      * Lower precedence operators (+, -) are preferred over higher ones (*, /).
      *
-     * @param  string  $expression
      * @return array{left: string, operator: string, right: string}|null
      */
     private function splitAtOperator(string $expression): ?array
@@ -182,11 +152,13 @@ class CalculationService
 
             if ($char === ')') {
                 $depth++;
+
                 continue;
             }
 
             if ($char === '(') {
                 $depth--;
+
                 continue;
             }
 
@@ -232,9 +204,6 @@ class CalculationService
      * Remove redundant outer parentheses from the expression.
      *
      * For example, "((2+3))" becomes "2+3".
-     *
-     * @param  string  $expression
-     * @return string
      */
     private function stripOuterParentheses(string $expression): string
     {
@@ -255,9 +224,6 @@ class CalculationService
      *
      * Returns false if the opening paren closes before the end,
      * meaning the outer parens don't wrap the entire expression.
-     *
-     * @param  string  $expression
-     * @return bool
      */
     private function isMatchingOuterParens(string $expression): bool
     {

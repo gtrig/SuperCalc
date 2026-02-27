@@ -13,7 +13,7 @@ class CalculationServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new CalculationService();
+        $this->service = new CalculationService;
     }
 
     /*

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\Calculation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
