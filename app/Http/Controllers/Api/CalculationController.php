@@ -52,4 +52,24 @@ class CalculationController extends Controller
             'created_at' => $calculation->created_at,
         ]);
     }
+
+    /**
+     * Delete a single calculation.
+     */
+    public function destroy(Calculation $calculation): JsonResponse
+    {
+        $calculation->delete();
+
+        return response()->json(null, 204);
+    }
+
+    /**
+     * Delete all calculations.
+     */
+    public function clear(): JsonResponse
+    {
+        Calculation::truncate();
+
+        return response()->json(null, 204);
+    }
 }
