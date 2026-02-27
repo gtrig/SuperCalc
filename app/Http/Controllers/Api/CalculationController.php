@@ -16,13 +16,11 @@ class CalculationController extends Controller
     ) {}
 
     /**
-     * List all calculations, newest first.
+     * List calculations with cursor-based pagination, newest first.
      */
-    public function index(): JsonResponse
+    public function index()
     {
-        $calculations = Calculation::latest('id')->get();
-
-        return response()->json($calculations);
+        return Calculation::latest('id')->cursorPaginate(10);
     }
 
     /**
